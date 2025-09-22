@@ -1,95 +1,215 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import TodoList from "@/components/TodoList";
+import TodoForm from "@/components/TodoForm";
+import { useTheme } from "next-themes";
+import { MoonIcon, SunIcon, UserIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+
 
 export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>app/page.js</code>.
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
 
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+  const [todos, setTodos] = useState([]);
+  const [user, setUser] = useState({
+    name: "",
+    email: "",
+  });
+
+  const { theme = "dark", setTheme } = useTheme();
+  const router = useRouter();
+
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(()=>{
+    fetchTodoData();
+    fetchUserData();
+  },[])
+
+    useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setShowUserMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  async function fetchUserData(){
+      
+    try{
+      const response = await fetch('/api/user', {
+        // credentials : "include"
+      });
+      if(response.status === 401)
+      {
+          return router.push("/login")
+      }
+      const data = await response.json();
+      if(!data.error)
+      {
+        setUser(data)
+      }
+
+      
+    }catch(err){
+      console.log(err);
+    }
+  }
+
+  async function fetchTodoData(){
+      
+    try{
+      const response = await fetch('/api/todos', {
+        // credentials : "include"
+      });
+      if(response.status === 401)
+      {
+          return router.push("/login")
+      }
+      const data = await response.json();
+      if(!data.error)
+      {
+        setTodos(data.reverse());
+      }
+
+      
+    }catch(err){
+      console.log(err);
+    }
+  }
+
+
+  //* Add new todo
+    const addTodo = async (text) => {
+    const response = await fetch("/api/todos", {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    });
+    const newTodo = await response.json();
+    setTodos([newTodo, ...todos]);
+  };
+
+
+
+  //! Delete todo
+  const deleteTodo = async(id) => {
+    
+    const response = await fetch(`/api/todos/${id}`,{
+      method : "DELETE",
+     
+    })
+    if(response.status == 204)
+    {
+      fetchTodoData();
+    }
+
+  };
+
+
+  //! Toggle todo completion
+  const toggleTodo = async(id) => {
+      
+      const todo = todos.find((todo) => todo.id === id );
+      
+      const response = await fetch(`/api/todos/${id}`,{
+        method : "PUT",
+        body : JSON.stringify({completed : !todo.completed})
+      })
+      
+      if(response.status === 200)
+        fetchTodoData();
+    
+  };
+
+
+
+  //? Update todo text
+  const updateTodo = async(id, newText) => {
+     
+    const response = await fetch(`/api/todos/${id}`,{
+      method : "PUT",
+      body : JSON.stringify({text : newText})
+    })
+    
+      if(response.status === 200)
+        fetchTodoData();
+  };
+
+  const handleLogout = async() => {
+    const response = await fetch('/api/logout',{
+      method : "POST"
+    })
+    if(response.status === 204){
+      return router.push("/login");
+    }
+  }
+
+
+  return (
+    <div className="min-h-screen flex flex-col items-center py-8 px-4 sm:px-6">
+      <div className="w-full max-w-lg">
+        <header className="mb-8 flex justify-between items-center relative">
+          <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-500 to-purple-600">
+            Todo App
+          </h1>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              className="p-2 rounded-full hover:bg-muted transition-colors cursor-pointer"
+              aria-label="Toggle theme"
+            >
+              {theme === "dark" ? (
+                <SunIcon className="h-5 w-5" />
+              ) : (
+                <MoonIcon className="h-5 w-5" />
+              )}
+            </button>
+
+            <div className="relative" ref={menuRef}>
+              <button
+                onClick={() => setShowUserMenu(!showUserMenu)}
+                className="py-2 rounded-full hover:bg-muted transition-colors cursor-pointer"
+                aria-label="User menu"
+              >
+                <UserIcon className="h-5 w-5" />
+              </button>
+              {showUserMenu && (
+                <div className="absolute right-0 mt-2 max-w-48 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 p-4 shadow-lg z-10 text-gray-900 dark:text-gray-100">
+                  <div className="text-sm font-semibold">{user.name}</div>
+                  <div
+                    className="text-xs text-gray-600 dark:text-gray-400 mb-3 truncate"
+                    title={user.email}
+                  >
+                    {user.email}
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="w-full text-left text-red-500 hover:underline text-sm cursor-pointer"
+                  >
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <TodoForm addTodo={addTodo} />
+
+        <main className="mt-6">
+          <TodoList
+            todos={todos}
+            deleteTodo={deleteTodo}
+            toggleTodo={toggleTodo}
+            updateTodo={updateTodo}
           />
-          Learn
-        </a>
-        <a
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        </main>
+      </div>
     </div>
   );
 }
